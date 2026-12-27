@@ -1,0 +1,55 @@
+name: Build OpenGX
+on: workflow_dispatch
+
+jobs:
+  windows:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Long paths
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          path: tdesktop
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          toolset: "14.44"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: libs-${{ github.run_id }}
+          restore-keys: libs-
+      - name: Libraries
+        run: |
+          if not exist Libraries mkdir Libraries
+          if not exist ThirdParty mkdir ThirdParty
+          call tdesktop\Telegram\build\prepare\win.bat skip-release silent
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: libs-${{ github.run_id }}
+      - name: Build
+        working-directory: tdesktop/Telegram
+        env:
+          API_ID: ${{ secrets.API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
+        run: |
+          call configure.bat x64 -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Debug
+          if errorlevel 1 exit /b 1
+          cmake --build ..\out --config Debug --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenGX-debug
+          path: tdesktop/out/Debug/*.exe
