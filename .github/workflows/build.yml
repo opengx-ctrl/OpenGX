@@ -34,7 +34,9 @@ jobs:
           if not exist Libraries mkdir Libraries
           if not exist ThirdParty mkdir ThirdParty
           call tdesktop\Telegram\build\prepare\win.bat skip-release silent
-      - uses: actions/cache/save@v4
+      - name: Save libraries
+        if: always()
+        uses: actions/cache/save@v4
         with:
           path: |
             Libraries
